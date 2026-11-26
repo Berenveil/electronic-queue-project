@@ -5,6 +5,7 @@ public record CreateTicketRequest(
     string? LastName,
     string? FirstName,
     string? MiddleName,
+    string? Email,
     int EmployeeId,
     int ServiceId,
     DateTime ScheduledAt);
@@ -22,6 +23,21 @@ public record TicketResponse(
     string? RoomNumber);
 
 public record TimeSlotDto(DateTime Start, DateTime End);
+
+public record DoctorDayAppointmentDto(
+    int AppointmentId,
+    string TicketNumber,
+    DateTime ScheduledAt,
+    string Status,
+    string ClientName,
+    string ServiceName,
+    int DurationMin);
+
+public record CallNextResponse(
+    string TicketNumber,
+    string ClientName,
+    DateTime ScheduledAt,
+    string Status);
 
 public class TicketException : Exception
 {

@@ -4,14 +4,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Врачи — Больница</title>
-    <link rel="stylesheet" href="/css/site.css?v=doctor-cards-1">
-    <script src="/js/site.js?v=appointment-form-1" defer></script>
+    <link rel="stylesheet" href="/css/site.css?v=doctor-cards-2">
+    <script src="/js/site.js?v=appointment-form-2" defer></script>
 </head>
 <body>
     <header class="header">
-        <a class="icon" href="./index.html"><span class="brand" aria-hidden="true">+</span> Больница</a>
+        <a class="icon" href="/index.html"><span class="brand" aria-hidden="true">+</span> Больница</a>
+        <nav class="header-nav" aria-label="Основная навигация">
+            <a href="/index.html" class="header-nav-link is-active">Врачи</a>
+            <a href="/ticket.html" class="header-nav-link">Мой талон</a>
+            <a href="/doctor.html" class="header-nav-link">Кабинет врача</a>
+        </nav>
         <span class="address">Адреса клиник</span>
     </header>
+
     <main class="container">
         <section class="about" aria-label="О клинике">
             <div class="about-media">
@@ -76,7 +82,7 @@
                         <button class="appointment-day" type="button" data-weekday="6" aria-label="Суббота" disabled>Сб</button>
                         <button class="appointment-day" type="button" data-weekday="0" aria-label="Воскресенье" disabled>Вс</button>
                     </div>
-                    <p class="doctor-availability">Выбор даты и времени пока недоступен.</p>
+                    <p class="doctor-availability">Запись через кнопку ниже. В демо доступна дата 05.01.2026.</p>
                 </fieldset>
                 <button class="appointment-button" type="button" aria-haspopup="dialog"
                         aria-controls="appointment-dialog">Записаться на приём</button>
@@ -89,7 +95,7 @@
         <div class="appointment-dialog-header">
             <div>
                 <h2 id="appointment-title">Запись на приём</h2>
-                <p id="appointment-intro">Заполните данные пациента.</p>
+                <p id="appointment-intro">Заполните данные пациента, выберите услугу и время.</p>
             </div>
             <button id="appointment-close" class="appointment-close" type="button"
                     aria-label="Закрыть окно записи">
@@ -146,23 +152,64 @@
                 </div>
             </div>
 
-            <fieldset class="appointment-schedule" aria-describedby="appointment-schedule-note">
-                <legend>Расписание врача</legend>
-                <div class="appointment-week">
-                    <button class="appointment-day" type="button" data-weekday="1" aria-label="Понедельник" disabled>Пн</button>
-                    <button class="appointment-day" type="button" data-weekday="2" aria-label="Вторник" disabled>Вт</button>
-                    <button class="appointment-day" type="button" data-weekday="3" aria-label="Среда" disabled>Ср</button>
-                    <button class="appointment-day" type="button" data-weekday="4" aria-label="Четверг" disabled>Чт</button>
-                    <button class="appointment-day" type="button" data-weekday="5" aria-label="Пятница" disabled>Пт</button>
-                    <button class="appointment-day" type="button" data-weekday="6" aria-label="Суббота" disabled>Сб</button>
-                    <button class="appointment-day" type="button" data-weekday="0" aria-label="Воскресенье" disabled>Вс</button>
-                </div>
-                <p id="appointment-schedule-note" class="appointment-schedule-note">Расписание уточняется. Выбор даты и времени пока недоступен.</p>
-            </fieldset>
+            <div class="appointment-field">
+                <label for="appointment-service">Услуга</label>
+                <select id="appointment-service" name="serviceId" required
+                        aria-describedby="appointment-service-error">
+                    <option value="">Выберите услугу</option>
+                </select>
+                <p id="appointment-service-error" class="appointment-field-error" aria-live="polite" hidden></p>
+            </div>
 
-            <button class="appointment-button appointment-submit" type="submit" disabled
-                    aria-describedby="appointment-schedule-note">Подтвердить запись</button>
+            <div class="appointment-fields-row">
+                <div class="appointment-field">
+                    <label for="appointment-date">Дата</label>
+                    <input id="appointment-date" name="date" type="date" value="2026-01-05" required
+                           aria-describedby="appointment-date-hint">
+                    <p id="appointment-date-hint" class="appointment-schedule-note">
+                        В демо-базе расписание загружено на 05.01.2026
+                    </p>
+                </div>
+                <div class="appointment-field">
+                    <label for="appointment-time">Время</label>
+                    <select id="appointment-time" name="time" required>
+                        <option value="">Сначала выберите услугу</option>
+                    </select>
+                </div>
+            </div>
+
+            <p id="appointment-form-error" class="appointment-field-error" aria-live="polite" hidden></p>
+
+            <button class="appointment-button appointment-submit" type="submit">
+                Подтвердить запись
+            </button>
         </form>
+    </dialog>
+
+    <dialog id="ticket-success-dialog" class="appointment-dialog"
+            aria-labelledby="ticket-success-title">
+        <div class="appointment-dialog-header">
+            <div>
+                <h2 id="ticket-success-title">Талон создан</h2>
+                <p>Сохраните номер — по нему можно проверить статус.</p>
+            </div>
+            <button id="ticket-success-close" class="appointment-close" type="button"
+                    aria-label="Закрыть">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="m6 6 12 12M18 6 6 18"></path>
+                </svg>
+            </button>
+        </div>
+        <div class="appointment-form">
+            <div id="ticket-success-body" class="appointment-selected-doctor" style="display:block"></div>
+            <a class="appointment-button" href="/ticket.html" style="text-align:center;text-decoration:none;display:block">
+                Открыть «Мой талон»
+            </a>
+            <button id="ticket-success-ok" class="appointment-button" type="button"
+                    style="background:transparent;border:1px solid var(--border);color:var(--text)">
+                Закрыть
+            </button>
+        </div>
     </dialog>
 </body>
 </html>

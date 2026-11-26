@@ -1,37 +1,40 @@
 // Пути к фотографиям внутри wwwroot/images/doctors.
 // Слева — ID из базы, а не порядковый номер карточки на странице.
 const doctorPhotos = {
-    1: "man/1.png",      // Иванов Артём Сергеевич
-    2: "woman/1.png",    // Смирнова Анна Дмитриевна
-    3: "man/2.png",      // Козлов Максим Александрович
-    4: "woman/2.png",    // Петрова Елена Владимировна
-    5: "man/3.png",      // Соколов Игорь Николаевич
-    6: "woman/3.png",    // Морозова Ольга Игоревна
-    7: "man/4.png",      // Лебедев Дмитрий Петрович
-    8: "woman/4.png",    // Кузнецова Мария Андреевна
-    9: "man/5.png",      // Новиков Алексей Викторович
-    10: "woman/5.png",   // Фёдорова Татьяна Сергеевна
-    11: "man/6.png",     // Морозов Андрей Игоревич
-    12: "woman/6.png",   // Волкова Наталья Алексеевна
-    13: "man/7.png",     // Арутюнян Арман Каренович
-    14: "woman/7.png",   // Григорян Анна Сааковна
-    15: "man/8.png",     // Саркисян Давид Арменович
-    16: "woman/8.png",   // Оганесян Лиана Рудольфовна
-    17: "woman/9.png",   // Васильева Екатерина Павловна
-    18: "woman/10.png",  // Михайлова Юлия Романовна
-    19: "man/9.png",     // Алексанян Гарик Вагаршакович
-    20: "woman/11.png",  // Петросян Мариам Ашотовна
-    21: "woman/12.png",  // Орлова Виктория Андреевна
-    22: "man/10.png",    // Павлов Сергей Михайлович
-    23: "woman/13.png",  // Акопян Наре Варужановна
-    24: "man/11.png",    // Мартиросян Тигран Арташесович
+    1: "man/1.png",
+    2: "woman/1.png",
+    3: "man/2.png",
+    4: "woman/2.png",
+    5: "man/3.png",
+    6: "woman/3.png",
+    7: "man/4.png",
+    8: "woman/4.png",
+    9: "man/5.png",
+    10: "woman/5.png",
+    11: "man/6.png",
+    12: "woman/6.png",
+    13: "man/7.png",
+    14: "woman/7.png",
+    15: "man/8.png",
+    16: "woman/8.png",
+    17: "woman/9.png",
+    18: "woman/10.png",
+    19: "man/9.png",
+    20: "woman/11.png",
+    21: "woman/12.png",
+    22: "man/10.png",
+    23: "woman/13.png",
+    24: "man/11.png",
 };
 
 const appointmentDialog = document.querySelector("#appointment-dialog");
 const appointmentForm = document.querySelector("#appointment-form");
+const ticketSuccessDialog = document.querySelector("#ticket-success-dialog");
 const patientFields = [...appointmentForm.querySelectorAll("input:not([type='hidden'])")];
+
 let appointmentTrigger = null;
 let pointerStartedOnBackdrop = false;
+let currentDoctor = null;
 
 function validatePatientField(field) {
     field.setCustomValidity("");
@@ -51,7 +54,7 @@ function validatePatientField(field) {
         if (!/^\+?[\d\s().-]+$/.test(value) || digits.length < 10 || digits.length > 15) {
             message = "Введите телефон с кодом страны или города, от 10 до 15 цифр.";
         }
-    } else if (field.name === "email" && field.validity.typeMismatch) {
+    } else if (field.name === "email" && value && field.validity.typeMismatch) {
         message = "Проверьте адрес почты, например name@example.ru.";
     }
 
@@ -62,19 +65,111 @@ function validatePatientField(field) {
     field.setCustomValidity(message);
     field.setAttribute("aria-invalid", String(Boolean(message)));
     const error = document.querySelector(`#${field.id}-error`);
-    error.textContent = message;
-    error.hidden = !message;
+    if (error) {
+        error.textContent = message;
+        error.hidden = !message;
+    }
     return !message;
 }
 
 function resetAppointmentForm() {
     appointmentForm.reset();
+    currentDoctor = null;
+
+    const dateInput = document.querySelector("#appointment-date");
+    if (dateInput) {
+        dateInput.value = "2026-01-05";
+    }
+
+    const serviceSelect = document.querySelector("#appointment-service");
+    if (serviceSelect) {
+        serviceSelect.innerHTML = `<option value="">Выберите услугу</option>`;
+    }
+
+    const timeSelect = document.querySelector("#appointment-time");
+    if (timeSelect) {
+        timeSelect.innerHTML = `<option value="">Сначала выберите услугу</option>`;
+    }
+
+    const formError = document.querySelector("#appointment-form-error");
+    if (formError) {
+        formError.textContent = "";
+        formError.hidden = true;
+    }
+
     for (const field of patientFields) {
         field.setCustomValidity("");
         field.removeAttribute("aria-invalid");
         const error = document.querySelector(`#${field.id}-error`);
-        error.textContent = "";
-        error.hidden = true;
+        if (error) {
+            error.textContent = "";
+            error.hidden = true;
+        }
+    }
+}
+
+function fillServices(doctor) {
+    const serviceSelect = document.querySelector("#appointment-service");
+    if (!serviceSelect) return;
+
+    serviceSelect.innerHTML = `<option value="">Выберите услугу</option>`;
+    for (const service of doctor.services || []) {
+        const option = document.createElement("option");
+        option.value = service.id;
+        option.textContent = `${service.name} — ${service.price} ₽ (${service.durationMin} мин)`;
+        serviceSelect.append(option);
+    }
+}
+
+async function loadSlots() {
+    const serviceSelect = document.querySelector("#appointment-service");
+    const dateInput = document.querySelector("#appointment-date");
+    const timeSelect = document.querySelector("#appointment-time");
+
+    if (!serviceSelect || !dateInput || !timeSelect || !currentDoctor) {
+        return;
+    }
+
+    const serviceId = serviceSelect.value;
+    const date = dateInput.value;
+
+    if (!serviceId || !date) {
+        timeSelect.innerHTML = `<option value="">Сначала выберите услугу и дату</option>`;
+        return;
+    }
+
+    timeSelect.innerHTML = `<option value="">Загрузка…</option>`;
+
+    try {
+        const response = await fetch(
+            `/api/doctors/${currentDoctor.id}/slots?serviceId=${encodeURIComponent(serviceId)}&date=${encodeURIComponent(date)}`
+        );
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Не удалось загрузить слоты");
+        }
+
+        timeSelect.innerHTML = "";
+
+        if (!data.length) {
+            timeSelect.innerHTML = `<option value="">Нет свободных слотов</option>`;
+            return;
+        }
+
+        for (const slot of data) {
+            const start = new Date(slot.start);
+            const option = document.createElement("option");
+            option.value = slot.start;
+            option.textContent = start.toLocaleTimeString("ru-RU", {
+                hour: "2-digit",
+                minute: "2-digit",
+            });
+            timeSelect.append(option);
+        }
+    } catch (error) {
+        console.error(error);
+        timeSelect.innerHTML = `<option value="">Ошибка загрузки слотов</option>`;
     }
 }
 
@@ -84,12 +179,16 @@ function openAppointmentDialog(doctor, trigger) {
     }
 
     resetAppointmentForm();
+    currentDoctor = doctor;
     appointmentTrigger = trigger;
     pointerStartedOnBackdrop = false;
+
     document.querySelector("#appointment-employee-id").value = doctor.id;
     document.querySelector("#appointment-doctor-name").textContent =
         [doctor.lastName, doctor.firstName, doctor.middleName].filter(Boolean).join(" ");
     document.querySelector("#appointment-doctor-profession").textContent = doctor.profession;
+
+    fillServices(doctor);
 
     const today = new Date();
     const month = String(today.getMonth() + 1).padStart(2, "0");
@@ -100,8 +199,44 @@ function openAppointmentDialog(doctor, trigger) {
     document.body.classList.add("has-open-dialog");
 }
 
+function showTicketSuccess(ticket) {
+    const body = document.querySelector("#ticket-success-body");
+    if (body) {
+        body.innerHTML = `
+            <p><b>Номер талона:</b> ${ticket.ticketNumber}</p>
+            <p><b>Статус:</b> ${ticket.status}</p>
+            <p><b>Пациент:</b> ${ticket.clientName}</p>
+            <p><b>Врач:</b> ${ticket.employeeName}</p>
+            <p><b>Услуга:</b> ${ticket.serviceName}</p>
+            <p><b>Время:</b> ${new Date(ticket.scheduledAt).toLocaleString("ru-RU")}</p>
+            <p><b>Цена:</b> ${ticket.price} ₽</p>
+        `;
+    }
+
+    if (ticketSuccessDialog) {
+        ticketSuccessDialog.showModal();
+        document.body.classList.add("has-open-dialog");
+    } else {
+        alert(`Талон создан: ${ticket.ticketNumber}`);
+    }
+}
+
 document.querySelector("#appointment-close").addEventListener("click", () => {
     appointmentDialog.close();
+});
+
+document.querySelector("#ticket-success-close")?.addEventListener("click", () => {
+    ticketSuccessDialog.close();
+});
+
+document.querySelector("#ticket-success-ok")?.addEventListener("click", () => {
+    ticketSuccessDialog.close();
+});
+
+ticketSuccessDialog?.addEventListener("close", () => {
+    if (!appointmentDialog.open) {
+        document.body.classList.remove("has-open-dialog");
+    }
 });
 
 function isOutsideAppointmentDialog(event) {
@@ -122,7 +257,9 @@ appointmentDialog.addEventListener("click", (event) => {
 });
 
 appointmentDialog.addEventListener("close", () => {
-    document.body.classList.remove("has-open-dialog");
+    if (!ticketSuccessDialog?.open) {
+        document.body.classList.remove("has-open-dialog");
+    }
     resetAppointmentForm();
     if (appointmentTrigger?.isConnected) {
         appointmentTrigger.focus({ preventScroll: true });
@@ -143,10 +280,80 @@ for (const field of patientFields) {
     });
 }
 
-appointmentForm.addEventListener("submit", (event) => {
-    // Выдачу талона подключим после появления API и выбора даты и времени.
-    // До этого не отправляем данные, в том числе при нажатии Enter.
+document.querySelector("#appointment-service")?.addEventListener("change", loadSlots);
+document.querySelector("#appointment-date")?.addEventListener("change", loadSlots);
+
+appointmentForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+
+    const formError = document.querySelector("#appointment-form-error");
+    if (formError) {
+        formError.hidden = true;
+        formError.textContent = "";
+    }
+
+    let valid = true;
+    for (const field of patientFields) {
+        if (!validatePatientField(field)) {
+            valid = false;
+        }
+    }
+
+    const serviceId = document.querySelector("#appointment-service")?.value;
+    const scheduledAt = document.querySelector("#appointment-time")?.value;
+
+    if (!serviceId) {
+        valid = false;
+        alert("Выберите услугу");
+    }
+    if (!scheduledAt) {
+        valid = false;
+        alert("Выберите время");
+    }
+    if (!valid) return;
+
+    const fullName = document.querySelector("#patient-name").value.trim().split(/\s+/);
+    const payload = {
+        phone: document.querySelector("#patient-phone").value.trim(),
+        lastName: fullName[0] || "",
+        firstName: fullName[1] || "",
+        middleName: fullName.slice(2).join(" ") || null,
+        email: document.querySelector("#patient-email").value.trim() || null,
+        employeeId: Number(document.querySelector("#appointment-employee-id").value),
+        serviceId: Number(serviceId),
+        scheduledAt: scheduledAt,
+    };
+
+    const submitButton = appointmentForm.querySelector(".appointment-submit");
+    submitButton.disabled = true;
+    submitButton.textContent = "Записываем…";
+
+    try {
+        const response = await fetch("/api/tickets", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "Не удалось создать запись");
+        }
+
+        appointmentDialog.close();
+        showTicketSuccess(data);
+    } catch (error) {
+        console.error(error);
+        if (formError) {
+            formError.textContent = error.message;
+            formError.hidden = false;
+        } else {
+            alert(error.message);
+        }
+    } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = "Подтвердить запись";
+    }
 });
 
 async function loadDoctors() {
@@ -177,7 +384,7 @@ async function loadDoctors() {
             const fullName = [
                 doctor.lastName,
                 doctor.firstName,
-                doctor.middleName
+                doctor.middleName,
             ].filter(Boolean).join(" ");
             card.querySelector(".doctor-name").textContent = fullName;
 
@@ -200,8 +407,7 @@ async function loadDoctors() {
                 photo.src = `/images/doctors/${photoPath}`;
             }
 
-            card.querySelector(".doctor-profession").textContent =
-                doctor.profession;
+            card.querySelector(".doctor-profession").textContent = doctor.profession;
 
             const primaryService = doctor.services[0];
             card.querySelector(".doctor-price").textContent = primaryService
@@ -212,15 +418,12 @@ async function loadDoctors() {
                 : "Услуги пока не добавлены";
 
             const services = card.querySelector(".doctor-services");
-
             for (const service of doctor.services) {
                 const item = document.createElement("li");
-
                 item.dataset.serviceId = service.id;
                 item.textContent =
                     `${service.name} — ${priceFormat.format(service.price)} ₽, ` +
                     `${service.durationMin} мин.`;
-
                 services.append(item);
             }
 
@@ -235,8 +438,7 @@ async function loadDoctors() {
         status.textContent = doctors.length ? "" : "Врачи пока не добавлены.";
         status.hidden = doctors.length > 0;
     } catch (error) {
-        status.textContent =
-            "Не удалось загрузить врачей. Попробуйте обновить страницу.";
+        status.textContent = "Не удалось загрузить врачей. Попробуйте обновить страницу.";
         console.error(error);
     } finally {
         list.setAttribute("aria-busy", "false");

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Кабинет врача</title>
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <header class="header">
+    <a class="icon" href="/index.html"><span class="brand">+</span> Больница</a>
+    <nav style="display:flex;gap:16px">
+      <a href="/index.html" style="color:var(--muted);text-decoration:none">Врачи</a>
+      <a href="/ticket.html" style="color:var(--muted);text-decoration:none">Мой талон</a>
+      <a href="/doctor.html" style="color:var(--accent);text-decoration:none">Кабинет врача</a>
+    </nav>
+  </header>
+  <main class="container">
+    <h1>Кабинет врача</h1>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin:16px 0">
+      <select id="doctor-select" style="min-height:44px;padding:8px 12px;border-radius:10px;background:var(--card-bg);color:var(--text);border:1px solid var(--border)"></select>
+      <input id="day-input" type="date" value="2026-01-05" style="min-height:44px;padding:8px 12px;border-radius:10px;background:var(--card-bg);color:var(--text);border:1px solid var(--border)">
+      <button id="reload-btn" class="appointment-button" style="width:auto;margin:0;padding:0 16px">Обновить</button>
+      <button id="call-next-btn" class="appointment-button" style="width:auto;margin:0;padding:0 16px">Вызвать следующего</button>
+    </div>
+    <p id="doctor-msg" style="color:var(--muted)"></p>
+    <div id="schedule-list" class="doctors-list"></div>
+  </main>
+  <script>
+    const statusRu = {
+      waiting: "Ожидает", called: "Вызван", in_progress: "На приёме",
+      completed: "Завершён", no_show: "Не явился", cancelled: "Отменён"
+    };
+
+    async function loadDoctors() {
+      const res = await fetch("/api/doctors");
+      const doctors = await res.json();
+      const sel = document.querySelector("#doctor-select");
+      sel.innerHTML = doctors.map(d =>
+        `<option value="${d.id}">${d.lastName} ${d.firstName} — ${d.profession}</option>`
+      ).join("");
+    }
+
+    async function loadSchedule() {
+      const id = document.querySelector("#doctor-select").value;
+      const date = document.querySelector("#day-input").value;
+      const res = await fetch(`/api/doctors/${id}/schedule?date=${date}`);
+      const data = await res.json();
+      const list = document.querySelector("#schedule-list");
+      document.querySelector("#doctor-msg").textContent = "";
+
+      if (!res.ok) {
+        list.innerHTML = "";
+        document.querySelector("#doctor-msg").textContent = data.error;
+        return;
+      }
+
+      if (!data.length) {
+        list.innerHTML = `<p class="doctors-status">Записей на этот день нет</p>`;
+        return;
+      }
+
+      list.innerHTML = data.map(a => `
+        <article class="doctor-card" style="grid-template-columns:1fr;gap:12px">
+          <div>
+            <h2 class="doctor-name" style="margin:0">${a.ticketNumber}</h2>
+            <p class="doctor-profession">${a.clientName}</p>
+            <p>${a.serviceName} · ${new Date(a.scheduledAt).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}</p>
+            <p><b>${statusRu[a.status] || a.status}</b></p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+              ${a.status === "called" ? `<button data-act="start" data-t="${a.ticketNumber}" class="appointment-button" style="width:auto;margin:0">Начать</button>` : ""}
+              ${a.status === "called" || a.status === "in_progress" ? `<button data-act="complete" data-t="${a.ticketNumber}" class="appointment-button" style="width:auto;margin:0">Завершить</button>` : ""}
+              ${a.status === "waiting" || a.status === "called" ? `<button data-act="noshow" data-t="${a.ticketNumber}" class="appointment-button" style="width:auto;margin:0;background:#c97878;color:#fff">Неявка</button>` : ""}
+            </div>
+          </div>
+        </article>
+      `).join("");
+
+      list.querySelectorAll("button[data-act]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const map = { start: "start", complete: "complete", noshow: "no-show" };
+          const r = await fetch(`/api/tickets/${btn.dataset.t}/${map[btn.dataset.act]}`, { method: "POST" });
+          const d = await r.json();
+          if (!r.ok) alert(d.error);
+          loadSchedule();
+        });
+      });
+    }
+
+    document.querySelector("#call-next-btn").addEventListener("click", async () => {
+      const id = document.querySelector("#doctor-select").value;
+      const r = await fetch(`/api/doctors/${id}/call-next`, { method: "POST" });
+      const d = await r.json();
+      if (!r.ok) {
+        document.querySelector("#doctor-msg").textContent = d.error;
+        return;
+      }
+      document.querySelector("#doctor-msg").textContent =
+        `Вызван: ${d.ticketNumber} — ${d.clientName}`;
+      loadSchedule();
+    });
+
+    document.querySelector("#reload-btn").addEventListener("click", loadSchedule);
+    document.querySelector("#doctor-select").addEventListener("change", loadSchedule);
+    document.querySelector("#day-input").addEventListener("change", loadSchedule);
+
+    loadDoctors().then(loadSchedule);
+  </script>
+</body>
+</html>

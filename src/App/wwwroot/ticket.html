@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Мой талон</title>
+  <link rel="stylesheet" href="/css/site.css">
+</head>
+<body>
+  <header class="header">
+    <a class="icon" href="/index.html"><span class="brand">+</span> Больница</a>
+    <nav style="display:flex;gap:16px">
+      <a href="/index.html" style="color:var(--muted);text-decoration:none">Врачи</a>
+      <a href="/ticket.html" style="color:var(--accent);text-decoration:none">Мой талон</a>
+      <a href="/doctor.html" style="color:var(--muted);text-decoration:none">Кабинет врача</a>
+    </nav>
+  </header>
+  <main class="container">
+    <h1>Мой талон</h1>
+    <p style="color:var(--muted)">Введите номер талона, например T-2026-00001</p>
+    <div style="display:flex;gap:12px;margin:20px 0;flex-wrap:wrap">
+      <input id="ticket-input" type="text" placeholder="T-2026-00001"
+             style="flex:1;min-width:200px;min-height:44px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--card-bg);color:var(--text)">
+      <button id="ticket-search" class="appointment-button" style="width:auto;margin:0;padding:0 20px">Найти</button>
+    </div>
+    <div id="ticket-result" hidden style="padding:20px;border:1px solid var(--border);border-radius:16px;background:var(--card-bg)"></div>
+    <p id="ticket-error" style="color:#f2a8a8" hidden></p>
+  </main>
+  <script>
+    const statusRu = {
+      waiting: "Ожидает",
+      called: "Вызван",
+      in_progress: "На приёме",
+      completed: "Завершён",
+      no_show: "Не явился",
+      cancelled: "Отменён"
+    };
+
+    async function loadTicket() {
+      const n = document.querySelector("#ticket-input").value.trim();
+      const box = document.querySelector("#ticket-result");
+      const err = document.querySelector("#ticket-error");
+      box.hidden = true; err.hidden = true;
+      if (!n) return;
+
+      const res = await fetch(`/api/tickets/${encodeURIComponent(n)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        err.textContent = data.error || "Не найден";
+        err.hidden = false;
+        return;
+      }
+
+      box.innerHTML = `
+        <p><b>Номер:</b> ${data.ticketNumber}</p>
+        <p><b>Статус:</b> ${statusRu[data.status] || data.status}</p>
+        <p><b>Пациент:</b> ${data.clientName}</p>
+        <p><b>Врач:</b> ${data.employeeName}</p>
+        <p><b>Услуга:</b> ${data.serviceName}</p>
+        <p><b>Время:</b> ${new Date(data.scheduledAt).toLocaleString("ru-RU")}</p>
+        <p><b>Цена:</b> ${data.price} ₽</p>
+        ${data.status === "waiting" ? `<button id="cancel-btn" class="appointment-button" style="margin-top:12px">Отменить запись</button>` : ""}
+      `;
+      box.hidden = false;
+
+      document.querySelector("#cancel-btn")?.addEventListener("click", async () => {
+        if (!confirm("Отменить запись?")) return;
+        const r = await fetch(`/api/tickets/${encodeURIComponent(n)}/cancel`, { method: "POST" });
+        const d = await r.json();
+        if (!r.ok) { alert(d.error); return; }
+        alert("Запись отменена");
+        loadTicket();
+      });
+    }
+
+    document.querySelector("#ticket-search").addEventListener("click", loadTicket);
+    document.querySelector("#ticket-input").addEventListener("keydown", e => {
+      if (e.key === "Enter") loadTicket();
+    });
+  </script>
+</body>
+</html>

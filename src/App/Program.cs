@@ -31,7 +31,6 @@ using (var scope = app.Services.CreateScope())
     {
         var sql = File.ReadAllText(
             Path.Combine(app.Environment.ContentRootPath, "Data", "Seed_all.sql"));
-
         using var transaction = db.Database.BeginTransaction();
         db.Database.ExecuteSqlRaw(sql);
         transaction.Commit();
@@ -69,6 +68,20 @@ app.MapGet("/api/doctors", async (AppDbContext db) =>
     return Results.Ok(doctors);
 });
 
+app.MapGet("/api/doctors/{employeeId:int}/slots", async (
+    int employeeId, int serviceId, DateOnly date, TicketService service) =>
+{
+    try
+    {
+        var slots = await service.GetAvailableSlotsAsync(employeeId, serviceId, date);
+        return Results.Ok(slots);
+    }
+    catch (TicketException ex)
+    {
+        return Results.Json(new { error = ex.Message }, statusCode: ex.StatusCode);
+    }
+});
+
 app.MapPost("/api/tickets", async (CreateTicketRequest request, TicketService service) =>
 {
     try
@@ -86,8 +99,81 @@ app.MapGet("/api/tickets/{ticketNumber}", async (string ticketNumber, TicketServ
 {
     try
     {
-        var result = await service.GetByTicketNumberAsync(ticketNumber);
-        return Results.Ok(result);
+        return Results.Ok(await service.GetByTicketNumberAsync(ticketNumber));
+    }
+    catch (TicketException ex)
+    {
+        return Results.Json(new { error = ex.Message }, statusCode: ex.StatusCode);
+    }
+});
+
+app.MapPost("/api/tickets/{ticketNumber}/cancel", async (string ticketNumber, TicketService service) =>
+{
+    try
+    {
+        return Results.Ok(await service.CancelAsync(ticketNumber));
+    }
+    catch (TicketException ex)
+    {
+        return Results.Json(new { error = ex.Message }, statusCode: ex.StatusCode);
+    }
+});
+
+app.MapPost("/api/tickets/{ticketNumber}/no-show", async (string ticketNumber, TicketService service) =>
+{
+    try
+    {
+        return Results.Ok(await service.MarkNoShowAsync(ticketNumber));
+    }
+    catch (TicketException ex)
+    {
+        return Results.Json(new { error = ex.Message }, statusCode: ex.StatusCode);
+    }
+});
+
+app.MapPost("/api/tickets/{ticketNumber}/start", async (string ticketNumber, TicketService service) =>
+{
+    try
+    {
+        return Results.Ok(await service.StartAsync(ticketNumber));
+    }
+    catch (TicketException ex)
+    {
+        return Results.Json(new { error = ex.Message }, statusCode: ex.StatusCode);
+    }
+});
+
+app.MapPost("/api/tickets/{ticketNumber}/complete", async (string ticketNumber, TicketService service) =>
+{
+    try
+    {
+        return Results.Ok(await service.CompleteAsync(ticketNumber));
+    }
+    catch (TicketException ex)
+    {
+        return Results.Json(new { error = ex.Message }, statusCode: ex.StatusCode);
+    }
+});
+
+app.MapGet("/api/doctors/{employeeId:int}/schedule", async (
+    int employeeId, DateOnly? date, TicketService service) =>
+{
+    try
+    {
+        var day = date ?? new DateOnly(2026, 1, 5);
+        return Results.Ok(await service.GetDoctorDayScheduleAsync(employeeId, day));
+    }
+    catch (TicketException ex)
+    {
+        return Results.Json(new { error = ex.Message }, statusCode: ex.StatusCode);
+    }
+});
+
+app.MapPost("/api/doctors/{employeeId:int}/call-next", async (int employeeId, TicketService service) =>
+{
+    try
+    {
+        return Results.Ok(await service.CallNextAsync(employeeId));
     }
     catch (TicketException ex)
     {
