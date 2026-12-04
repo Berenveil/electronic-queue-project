@@ -20,7 +20,8 @@ public record TicketResponse(
     string ClientName,
     string EmployeeName,
     string ServiceName,
-    string? RoomNumber);
+    string? RoomNumber,
+    int EmployeeId);
 
 public record TimeSlotDto(DateTime Start, DateTime End);
 

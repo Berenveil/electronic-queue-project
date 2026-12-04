@@ -4,16 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Врачи — Больница</title>
-    <link rel="stylesheet" href="/css/site.css?v=doctor-cards-2">
-    <script src="/js/site.js?v=appointment-form-2" defer></script>
+    <link rel="stylesheet" href="/css/site.css">
+    <script src="/js/site.js" defer></script>
 </head>
 <body>
     <header class="header">
         <a class="icon" href="/index.html"><span class="brand" aria-hidden="true">+</span> Больница</a>
         <nav class="header-nav" aria-label="Основная навигация">
-            <a href="/index.html" class="header-nav-link is-active">Врачи</a>
-            <a href="/ticket.html" class="header-nav-link">Мой талон</a>
-            <a href="/doctor.html" class="header-nav-link">Кабинет врача</a>
+            <a class="header-nav-link" href="/index.html" aria-current="page">Врачи</a>
+            <a class="header-nav-link" href="/ticket.html">Мой талон</a>
+            <a class="header-nav-link" href="/queue.html">Очередь</a>
+            <a class="header-nav-link" href="/doctor.html">Кабинет врача</a>
+            <a class="header-nav-link" href="/nurse.html">Кабинет медсестры</a>
+            <a class="header-nav-link" href="/admin.html">Администратор</a>
         </nav>
         <span class="address">Адреса клиник</span>
     </header>
@@ -202,7 +205,7 @@
         </div>
         <div class="appointment-form">
             <div id="ticket-success-body" class="appointment-selected-doctor" style="display:block"></div>
-            <a class="appointment-button" href="/ticket.html" style="text-align:center;text-decoration:none;display:block">
+            <a id="created-ticket-link" class="appointment-button" href="/ticket.html" style="text-align:center;text-decoration:none;display:block">
                 Открыть «Мой талон»
             </a>
             <button id="ticket-success-ok" class="appointment-button" type="button"

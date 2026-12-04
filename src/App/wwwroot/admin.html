@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Табло администратора — Больница</title>
+    <link rel="stylesheet" href="/css/site.css">
+    <script type="module" src="/js/admin.js"></script>
+</head>
+<body>
+    <header class="header">
+        <a class="icon" href="/index.html"><span class="brand" aria-hidden="true">+</span> Больница</a>
+        <nav class="header-nav" aria-label="Основная навигация">
+            <a class="header-nav-link" href="/index.html">Врачи</a>
+            <a class="header-nav-link" href="/ticket.html">Мой талон</a>
+            <a class="header-nav-link" href="/queue.html">Очередь</a>
+            <a class="header-nav-link" href="/doctor.html">Кабинет врача</a>
+            <a class="header-nav-link" href="/nurse.html">Кабинет медсестры</a>
+            <a class="header-nav-link" href="/admin.html" aria-current="page">Администратор</a>
+        </nav>
+    </header>
+    <main class="container workspace">
+        <h1>Табло администратора</h1>
+        <div class="day-filters">
+            
+            <div class="appointment-field">
+                <label for="day-input">Дата расписания</label>
+                <input id="day-input" type="date" value="2026-01-05" required>
+            </div>
+            <button type="button" class="secondary-button" id="reload-btn">Обновить</button>
+        </div>
+        <p id="load-error" class="feedback" role="alert"></p>
+        <section aria-labelledby="rooms-heading">
+            <h2 id="rooms-heading">Кабинеты врачей</h2>
+            <ul id="rooms-list" class="staff-list"></ul>
+            <p id="no-rooms" class="doctors-status" hidden>На этот день нет запланированных смен.</p>
+        </section>
+    </main>
+</body>
+</html>

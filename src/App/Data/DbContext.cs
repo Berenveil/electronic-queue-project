@@ -10,6 +10,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Employee> Employees => Set<Employee>();
     public DbSet<EmployeeService> EmployeeServices => Set<EmployeeService>();
     public DbSet<Schedule> Schedules => Set<Schedule>();
+    public DbSet<ScheduleInterval> ScheduleIntervals => Set<ScheduleInterval>();
     public DbSet<Room> Rooms => Set<Room>();
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<Appointment> Appointments => Set<Appointment>();
@@ -35,7 +36,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
         modelBuilder.Entity<Appointment>()
             .HasIndex(a => new { a.EmployeeId, a.ScheduledAt })
-            .IsUnique();
+            .IsUnique()
+            .HasFilter("Status NOT IN ('cancelled', 'no_show')");
+
+        modelBuilder.Entity<Appointment>()
+            .HasIndex(a => new { a.EmployeeId, a.CompletedAtUtc });
 
         modelBuilder.Entity<Client>()
             .HasIndex(c => c.Phone)
@@ -43,6 +48,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<Schedule>()
             .HasIndex(s => new { s.EmployeeId, s.WorkDate })
             .IsUnique();
+
+        modelBuilder.Entity<Schedule>()
+            .Property(s => s.ReceptionStatus)
+            .HasMaxLength(20)
+            .HasDefaultValue(ReceptionState.Waiting);
+
+        modelBuilder.Entity<Schedule>()
+            .Property(s => s.Revision)
+            .HasDefaultValue(1);
+
+        modelBuilder.Entity<ScheduleInterval>()
+            .HasKey(i => new { i.ScheduleId, i.Start });
+
+        modelBuilder.Entity<Schedule>()
+            .HasMany(s => s.Intervals)
+            .WithOne()
+            .HasForeignKey(i => i.ScheduleId);
 
         modelBuilder.Entity<Appointment>()
             .Property(a => a.Status)

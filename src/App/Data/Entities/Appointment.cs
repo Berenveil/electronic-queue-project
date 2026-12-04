@@ -12,6 +12,8 @@ public class Appointment
     public string Status { get; set; } = "waiting";
     public int? PriceFinal { get; set; }
     public DateTime CreatedAt { get; set; }
+    public DateTime? CalledAtUtc { get; set; }
+    public DateTime? CompletedAtUtc { get; set; }
     public Client Client { get; set; } = null!;
     public Employee Employee { get; set; } = null!;
     public Service Service { get; set; } = null!;

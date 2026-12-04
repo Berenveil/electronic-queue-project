@@ -35,6 +35,7 @@ const patientFields = [...appointmentForm.querySelectorAll("input:not([type='hid
 let appointmentTrigger = null;
 let pointerStartedOnBackdrop = false;
 let currentDoctor = null;
+let slotsRequest;
 
 function validatePatientField(field) {
     field.setCustomValidity("");
@@ -73,6 +74,7 @@ function validatePatientField(field) {
 }
 
 function resetAppointmentForm() {
+    slotsRequest?.abort();
     appointmentForm.reset();
     currentDoctor = null;
 
@@ -122,6 +124,7 @@ function fillServices(doctor) {
 }
 
 async function loadSlots() {
+    slotsRequest?.abort();
     const serviceSelect = document.querySelector("#appointment-service");
     const dateInput = document.querySelector("#appointment-date");
     const timeSelect = document.querySelector("#appointment-time");
@@ -140,9 +143,12 @@ async function loadSlots() {
 
     timeSelect.innerHTML = `<option value="">Загрузка…</option>`;
 
+    slotsRequest = new AbortController();
+    const { signal } = slotsRequest;
     try {
         const response = await fetch(
-            `/api/doctors/${currentDoctor.id}/slots?serviceId=${encodeURIComponent(serviceId)}&date=${encodeURIComponent(date)}`
+            `/api/doctors/${currentDoctor.id}/slots?serviceId=${encodeURIComponent(serviceId)}&date=${encodeURIComponent(date)}`,
+            { signal, cache: "no-store" }
         );
         const data = await response.json();
 
@@ -168,6 +174,7 @@ async function loadSlots() {
             timeSelect.append(option);
         }
     } catch (error) {
+        if (signal.aborted) return;
         console.error(error);
         timeSelect.innerHTML = `<option value="">Ошибка загрузки слотов</option>`;
     }
@@ -200,17 +207,22 @@ function openAppointmentDialog(doctor, trigger) {
 }
 
 function showTicketSuccess(ticket) {
+    document.querySelector("#created-ticket-link").href =
+        "/ticket.html?ticket=" + encodeURIComponent(ticket.ticketNumber);
     const body = document.querySelector("#ticket-success-body");
     if (body) {
-        body.innerHTML = `
-            <p><b>Номер талона:</b> ${ticket.ticketNumber}</p>
-            <p><b>Статус:</b> ${ticket.status}</p>
-            <p><b>Пациент:</b> ${ticket.clientName}</p>
-            <p><b>Врач:</b> ${ticket.employeeName}</p>
-            <p><b>Услуга:</b> ${ticket.serviceName}</p>
-            <p><b>Время:</b> ${new Date(ticket.scheduledAt).toLocaleString("ru-RU")}</p>
-            <p><b>Цена:</b> ${ticket.price} ₽</p>
-        `;
+        const fields = [
+            ["Номер талона", ticket.ticketNumber], ["Статус", "Ожидает"],
+            ["Пациент", ticket.clientName], ["Врач", ticket.employeeName], ["Услуга", ticket.serviceName],
+            ["Время", new Date(ticket.scheduledAt).toLocaleString("ru-RU")], ["Цена", ticket.price + " ₽"]
+        ];
+        body.replaceChildren(...fields.map(([label, value]) => {
+            const line = document.createElement("p");
+            const title = document.createElement("b");
+            title.textContent = label + ": ";
+            line.append(title, value);
+            return line;
+        }));
     }
 
     if (ticketSuccessDialog) {
@@ -337,6 +349,7 @@ appointmentForm.addEventListener("submit", async (event) => {
         const data = await response.json();
 
         if (!response.ok) {
+            if (response.status === 409) await loadSlots();
             throw new Error(data.error || "Не удалось создать запись");
         }
 

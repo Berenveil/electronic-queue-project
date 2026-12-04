@@ -23,8 +23,14 @@ namespace App.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("CalledAtUtc")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("ClientId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("TEXT");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
@@ -65,8 +71,11 @@ namespace App.Migrations
                     b.HasIndex("TicketNumber")
                         .IsUnique();
 
+                    b.HasIndex("EmployeeId", "CompletedAtUtc");
+
                     b.HasIndex("EmployeeId", "ScheduledAt")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("Status NOT IN ('cancelled', 'no_show')");
 
                     b.ToTable("Appointments");
                 });
@@ -201,11 +210,20 @@ namespace App.Migrations
                     b.Property<int>("EmployeeId")
                         .HasColumnType("INTEGER");
 
-                    b.Property<TimeOnly>("ShiftEnd")
+                    b.Property<string>("LastChange")
                         .HasColumnType("TEXT");
 
-                    b.Property<TimeOnly>("ShiftStart")
-                        .HasColumnType("TEXT");
+                    b.Property<string>("ReceptionStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("waiting");
+
+                    b.Property<int>("Revision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(1);
 
                     b.Property<DateOnly>("WorkDate")
                         .HasColumnType("TEXT");
@@ -216,6 +234,22 @@ namespace App.Migrations
                         .IsUnique();
 
                     b.ToTable("Schedules");
+                });
+
+            modelBuilder.Entity("App.Data.Entities.ScheduleInterval", b =>
+                {
+                    b.Property<int>("ScheduleId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<TimeOnly>("Start")
+                        .HasColumnType("TEXT");
+
+                    b.Property<TimeOnly>("End")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ScheduleId", "Start");
+
+                    b.ToTable("ScheduleIntervals");
                 });
 
             modelBuilder.Entity("App.Data.Entities.Service", b =>
@@ -318,6 +352,15 @@ namespace App.Migrations
                     b.Navigation("Employee");
                 });
 
+            modelBuilder.Entity("App.Data.Entities.ScheduleInterval", b =>
+                {
+                    b.HasOne("App.Data.Entities.Schedule", null)
+                        .WithMany("Intervals")
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("App.Data.Entities.Service", b =>
                 {
                     b.HasOne("App.Data.Entities.Profession", "Profession")
@@ -353,6 +396,11 @@ namespace App.Migrations
             modelBuilder.Entity("App.Data.Entities.Room", b =>
                 {
                     b.Navigation("Appointments");
+                });
+
+            modelBuilder.Entity("App.Data.Entities.Schedule", b =>
+                {
+                    b.Navigation("Intervals");
                 });
 
             modelBuilder.Entity("App.Data.Entities.Service", b =>
